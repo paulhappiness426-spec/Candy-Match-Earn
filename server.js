@@ -36,7 +36,7 @@ async function notifyAdmin(text) {
 // ---- fixed economy (do not change) ----
 const WELCOME_BONUS = 100;
 const DAILY_BONUS = 50;
-const LEVEL_REWARD = 200;
+const LEVEL_REWARD = 100;
 const REFERRAL_BONUS = 150;
 const MIN_WITHDRAW = 100000;
 const COINS_PER_DOLLAR = 100000;
