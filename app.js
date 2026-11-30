@@ -233,7 +233,7 @@
     d.style.left = (c + .5) * cellPx() + 'px'; d.style.top = (r + .5) * cellPx() + 'px'; $('#fx').appendChild(d); setTimeout(() => d.remove(), cls ? 1500 : 900);
   }
 
-  // ---------- juice: sounds + effects ----------
+  // ---------- juice ----------
   function runInfo(cells) {
     const key = new Map(); cells.forEach(x => key.set(x.r * G.COLS + x.c, x.type));
     const same = (r, c, t) => r >= 0 && c >= 0 && r < G.ROWS && c < G.COLS && key.get(r * G.COLS + c) === t;
@@ -533,4 +533,32 @@
   document.querySelectorAll('.foot button').forEach(b => b.onclick = () => {
     const t = b.dataset.tab;
     if (t === 'home') { closeSheet(); } else if (t === 'boosters') openBoosters(); else openShop();
- 
+  });
+  document.querySelectorAll('img[data-sprite]').forEach(i => { i.src = Sprites.url(i.dataset.sprite); });
+  window.addEventListener('resize', sizeBoard);
+
+  const muteBtn = $('#btnMute');
+  const paintMute = () => { const m = Sound.isMuted(); muteBtn.innerHTML = m ? '&#128263;' : '&#128266;'; muteBtn.classList.toggle('off', m); muteBtn.setAttribute('aria-pressed', m ? 'true' : 'false'); };
+  paintMute();
+  window.addEventListener('pointerdown', (e) => {
+    Sound.unlock();
+    const b = e.target.closest && e.target.closest('button');
+    if (b && b !== muteBtn && !b.classList.contains('bst')) Sound.click();
+  }, true);
+  muteBtn.onclick = () => { Sound.setMuted(!Sound.isMuted()); paintMute(); if (!Sound.isMuted()) Sound.click(); };
+
+  // ---------- boot ----------
+  async function boot() {
+    sizeBoard();
+    if (!initData) { $('#fatal').hidden = false; $('#fatal').innerHTML = '<div>Open this game from Telegram:<br><b>t.me/candymatchs_bot</b></div>'; return; }
+    try {
+      const d = await api('/api/state' + (refParam ? '?ref=' + encodeURIComponent(refParam) : ''));
+      cfg = d.config; isAdmin = d.isAdmin; applyServer(d);
+      showDemo();
+      if (me.daily.available) { openWallet(false); }
+    } catch (e) {
+      $('#fatal').hidden = false; $('#fatal').innerHTML = '<div>' + esc(e.message) + '</div>';
+    }
+  }
+  boot();
+})();
