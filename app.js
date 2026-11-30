@@ -233,7 +233,7 @@
     d.style.left = (c + .5) * cellPx() + 'px'; d.style.top = (r + .5) * cellPx() + 'px'; $('#fx').appendChild(d); setTimeout(() => d.remove(), cls ? 1500 : 900);
   }
 
-  // ---------- juice: sounds + effects (visual only, never changes game state) ----------
+  // ---------- juice: sounds + effects ----------
   function runInfo(cells) {
     const key = new Map(); cells.forEach(x => key.set(x.r * G.COLS + x.c, x.type));
     const same = (r, c, t) => r >= 0 && c >= 0 && r < G.ROWS && c < G.COLS && key.get(r * G.COLS + c) === t;
@@ -266,23 +266,18 @@
     const cx = pts.reduce((a, p) => a + p.x, 0) / (pts.length || 1), cy = pts.reduce((a, p) => a + p.y, 0) / (pts.length || 1);
     const wrap = $('#boardwrap');
     const slow = tier >= 5 ? 2.2 : 1;
-
     if (tier >= 5) Sound.match5(); else if (tier === 4) Sound.match4(); else Sound.match3(matchCount++);
     if (s.combo > 1) Sound.combo(s.combo);
-
     items.forEach((i, k) => { i.el.classList.add('sparkle'); FX.sparkle(pts[k].x, pts[k].y, tier >= 4 ? 4 : 2); });
     if (tier >= 5) { wrap.classList.add('slowmo'); FX.flash('rainbow', cx, cy); FX.slowmo(300, 0.3); }
     else if (tier === 4) FX.flash('white', cx, cy);
     await sleep((tier >= 4 ? 140 : 100) * slow);
-
     const popMs = 260 * slow;
     items.forEach(i => { i.el.classList.remove('sparkle'); i.el.style.setProperty('--pd', popMs + 'ms'); i.el.classList.add('pop'); });
     pts.forEach(p => FX.burst(p.x, p.y, { count: tier >= 5 ? 9 : tier === 4 ? 7 : 5, colors: [FX.TYPE_COL[p.type % FX.TYPE_COL.length], '#fff'], power: tier >= 4 ? 280 : 170, size: tier >= 4 ? 7 : 5 }));
-
     const gr = items.length ? items.reduce((a, i) => a + i.x.r, 0) / items.length : 0, gc = items.length ? items.reduce((a, i) => a + i.x.c, 0) / items.length : 0;
     const label = '+' + fmt(s.points) + (s.combo > 1 ? ' x' + s.combo : '');
     pop(label, gr, gc, tier >= 5 ? 'mega' : tier === 4 ? 'big' : '');
-
     if (tier >= 4) {
       FX.burst(cx, cy, { count: tier >= 5 ? 110 : 55, colors: tier >= 5 ? FX.RAINBOW : ['#ff3fd0', '#ffe14a', '#6df3ff', '#fff', '#7dff8a'], power: tier >= 5 ? 560 : 420, confetti: true, size: 6 });
       FX.shake(wrap, tier >= 5 ? 2 : 1); buzz(tier >= 5 ? 'heavy' : 'medium');
@@ -295,7 +290,6 @@
     const pr = praiseFor(tier, s.combo, run.len);
     if (pr) FX.praise(pr.text, wrap, pr.rank >= 3 ? 3 : pr.rank >= 1 ? 2 : 1);
     if (tier < 4) buzz(s.combo > 1 ? 'medium' : 'light');
-
     shownScore += s.points; updateHud();
     await sleep(popMs);
     items.forEach(i => { i.el.remove(); els.delete(i.x.id); });
@@ -539,26 +533,4 @@
   document.querySelectorAll('.foot button').forEach(b => b.onclick = () => {
     const t = b.dataset.tab;
     if (t === 'home') { closeSheet(); } else if (t === 'boosters') openBoosters(); else openShop();
-  });
-  document.querySelectorAll('img[data-sprite]').forEach(i => { i.src = Sprites.url(i.dataset.sprite); });
-  window.addEventListener('resize', sizeBoard);
-
-  const muteBtn = $('#btnMute');
-  const paintMute = () => { const m = Sound.isMuted(); muteBtn.innerHTML = m ? '&#128263;' : '&#128266;'; muteBtn.classList.toggle('off', m); muteBtn.setAttribute('aria-pressed', m ? 'true' : 'false'); };
-  paintMute();
-  window.addEventListener('pointerdown', (e) => {
-    Sound.unlock();
-    const b = e.target.closest && e.target.closest('button');
-    if (b && b !== muteBtn && !b.classList.contains('bst')) Sound.click();
-  }, true);
-  muteBtn.onclick = () => { Sound.setMuted(!Sound.isMuted()); paintMute(); if (!Sound.isMuted()) Sound.click(); };
-
-  // ---------- boot ----------
-  async function boot() {
-    sizeBoard();
-    if (!initData) { $('#fatal').hidden = false; $('#fatal').innerHTML = '<div>Open this game from Telegram:<br><b>t.me/candymatchs_bot</b></div>'; return; }
-    try {
-      const d = await api('/api/state' + (refParam ? '?ref=' + encodeURIComponent(refParam) : ''));
-      cfg = d.config; isAdmin = d.isAdmin; applyServer(d);
-      showDemo();
-      if (me.daily
+ 
