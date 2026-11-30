@@ -26,29 +26,38 @@
   let toastTimer;
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200); }
 
+  // ---------- ADS ----------
+  async function showWinAd(){
+    try {
+      if (typeof show_12265436 === 'function') {
+        await show_12265436('pop');
+      }
+    } catch(e) {}
+  }
+
   // ---------- state ----------
   let me = null, cfg = null, lb = null, history = [], isAdmin = false;
-  let st = null;          // engine state of the running level (or demo board)
-  let playing = false;    // a real server-verified level is active
-  let actions = [];       // verified actions to send to the server at the end
-  let busy = false;       // board lock while animating
-  let mode = null;        // booster waiting for a tap: 'hammer' | 'bomb' | 'arrow'
+  let st = null;
+  let playing = false;
+  let actions = [];
+  let busy = false;
+  let mode = null;
   let arrowFirst = null, selected = null;
   let shownScore = 0, shownMoves = 0;
-  const els = new Map();  // candy id -> element
+  const els = new Map();
 
   const BOOSTERS = [
-    { key: 'hammer', icon: '\u{1F528}', name: 'Hammer', desc: 'Tap the Hammer, then tap any candy to smash it.' },
+    { key: 'hammer', icon: '🔨', name: 'Hammer', desc: 'Tap the Hammer, then tap any candy to smash it.' },
     { key: 'arrow', icon: '⇄', name: 'Arrow / Swap', desc: 'Swap any 2 candies, even if they are not neighbours.' },
-    { key: 'bomb', icon: '\u{1F4A3}', name: 'Bomb', desc: 'Explodes a 3x3 area and removes 9 candies.' },
-    { key: 'shuffle', icon: '\u{1F500}', name: 'Shuffle', desc: 'Shuffles the whole board.' },
+    { key: 'bomb', icon: '💣', name: 'Bomb', desc: 'Explodes a 3x3 area and removes 9 candies.' },
+    { key: 'shuffle', icon: '🔀', name: 'Shuffle', desc: 'Shuffles the whole board.' },
     { key: 'plus5', icon: '+5', name: '+5 Moves', desc: 'Adds 5 extra moves to the current level.' }
   ];
 
   // ---------- layout ----------
   function sizeBoard() {
     const w = Math.min(window.innerWidth, 520) - 28 - 24 - 8;
-    const h = window.innerHeight - 560; // keep the booster row visible above the footer
+    const h = window.innerHeight - 560;
     const cell = Math.max(40, Math.min(68, Math.floor(w / 6), Math.floor(h / 6)));
     document.documentElement.style.setProperty('--cell', cell + 'px');
     if (st) for (const [id, el] of els) place(el, el._r, el._c, false);
@@ -107,7 +116,7 @@
     }
   }
   function renderLb() {
-    const medals = ['\u{1F947}', '\u{1F948}', '\u{1F949}'];
+    const medals = ['🥇', '🥈', '🥉'];
     let html = '';
     for (let i = 0; i < 3; i++) {
       const r = lb.top[i];
@@ -174,9 +183,24 @@
     showDemo();
     openSheet(`<div class="panel center">${body}</div>`, () => {
       const go = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
-      go('#r-next', () => { closeSheet(); startLevel(); });
-      go('#r-retry', () => { closeSheet(); startLevel(); });
-      go('#r-home', closeSheet);
+      go('#r-next', async () => {
+        const btn = $('#r-next');
+        if (btn) { btn.disabled = true; btn.textContent = 'LOADING AD...'; }
+        await showWinAd();
+        closeSheet(); startLevel();
+      });
+      go('#r-home', async () => {
+        const btn = $('#r-home');
+        if (btn) { btn.disabled = true; btn.textContent = 'LOADING AD...'; }
+        await showWinAd();
+        closeSheet();
+      });
+      go('#r-retry', async () => {
+        const btn = $('#r-retry');
+        if (btn) { btn.disabled = true; btn.textContent = 'LOADING AD...'; }
+        await showWinAd();
+        closeSheet(); startLevel();
+      });
     }, true);
   }
 
@@ -210,19 +234,17 @@
   }
 
   // ---------- juice: sounds + effects (visual only, never changes game state) ----------
-  // longest straight line among the cleared candies of one clear step
   function runInfo(cells) {
     const key = new Map(); cells.forEach(x => key.set(x.r * G.COLS + x.c, x.type));
     const same = (r, c, t) => r >= 0 && c >= 0 && r < G.ROWS && c < G.COLS && key.get(r * G.COLS + c) === t;
     let best = { len: 0, dir: 'h', r: 0, c: 0 };
     for (const x of cells) for (const [dr, dc, dir] of [[0, 1, 'h'], [1, 0, 'v']]) {
-      if (same(x.r - dr, x.c - dc, x.type)) continue; // only start at the beginning of a line
+      if (same(x.r - dr, x.c - dc, x.type)) continue;
       let n = 1; while (same(x.r + dr * n, x.c + dc * n, x.type)) n++;
       if (n > best.len) best = { len: n, dir, r: x.r + dr * (n - 1) / 2, c: x.c + dc * (n - 1) / 2 };
     }
     return best;
   }
-  // 3 = normal match, 4 = big (4 in a line, or L/T shapes of 5+), 5 = mega (5+ in a line, or 8+ at once)
   function tierOf(run, count) { return (run.len >= 5 || count >= 8) ? 5 : (run.len === 4 || count >= 5) ? 4 : 3; }
   const PRAISE = ['SWEET!', 'TASTY!', 'DELICIOUS!', 'DIVINE!', 'SUGAR CRUSH!'];
   function praiseFor(tier, combo, len) {
@@ -237,26 +259,22 @@
   const centerOf = (el) => { const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; };
   let matchCount = 0;
 
-  // sparkle first, then pop with scale + bounce; 4+ / 5+ add big effects
   async function doClear(s) {
     const run = runInfo(s.cells), tier = tierOf(run, s.cells.length);
     const items = s.cells.map(x => ({ x, el: els.get(x.id) })).filter(i => i.el);
     const pts = items.map(i => Object.assign(centerOf(i.el), { type: i.x.type }));
     const cx = pts.reduce((a, p) => a + p.x, 0) / (pts.length || 1), cy = pts.reduce((a, p) => a + p.y, 0) / (pts.length || 1);
     const wrap = $('#boardwrap');
-    const slow = tier >= 5 ? 2.2 : 1;                 // 5+ : slow-motion hold (~0.3s) before the explosion
+    const slow = tier >= 5 ? 2.2 : 1;
 
-    // sounds
     if (tier >= 5) Sound.match5(); else if (tier === 4) Sound.match4(); else Sound.match3(matchCount++);
     if (s.combo > 1) Sound.combo(s.combo);
 
-    // 1) sparkle before popping
     items.forEach((i, k) => { i.el.classList.add('sparkle'); FX.sparkle(pts[k].x, pts[k].y, tier >= 4 ? 4 : 2); });
     if (tier >= 5) { wrap.classList.add('slowmo'); FX.flash('rainbow', cx, cy); FX.slowmo(300, 0.3); }
     else if (tier === 4) FX.flash('white', cx, cy);
     await sleep((tier >= 4 ? 140 : 100) * slow);
 
-    // 2) pop
     const popMs = 260 * slow;
     items.forEach(i => { i.el.classList.remove('sparkle'); i.el.style.setProperty('--pd', popMs + 'ms'); i.el.classList.add('pop'); });
     pts.forEach(p => FX.burst(p.x, p.y, { count: tier >= 5 ? 9 : tier === 4 ? 7 : 5, colors: [FX.TYPE_COL[p.type % FX.TYPE_COL.length], '#fff'], power: tier >= 4 ? 280 : 170, size: tier >= 4 ? 7 : 5 }));
@@ -271,7 +289,7 @@
     }
     if (tier >= 5) {
       FX.ring(cx, cy, 520, 28);
-      FX.beam($('#fx'), run.dir, run.dir === 'h' ? Math.round(run.r) : Math.round(run.c), cellPx(), G.COLS, G.ROWS); // whole row / column explosion
+      FX.beam($('#fx'), run.dir, run.dir === 'h' ? Math.round(run.r) : Math.round(run.c), cellPx(), G.COLS, G.ROWS);
       setTimeout(() => wrap.classList.remove('slowmo'), 700);
     }
     const pr = praiseFor(tier, s.combo, run.len);
@@ -306,7 +324,7 @@
           const d = fallDur(sp.to - sp.from); longest = Math.max(longest, d); dropTo(el, sp.to, sp.c, d);
         }
         setTimeout(() => Sound.land(), longest * 1000);
-        await sleep(longest * 1000 + 140); // let the landing bounce play
+        await sleep(longest * 1000 + 140);
       } else if (s.k === 'shuffle') {
         Sound.shuffle();
         for (const m of s.moved) { const el = els.get(m.id); if (el) { if (m.type != null) el.firstChild.src = Sprites.forType(m.type); place(el, m.r, m.c); } }
@@ -367,7 +385,6 @@
     selected = { r, c }; const e = elAt(r, c); if (e) e.classList.add('sel'); buzz('light');
   }
 
-  // booster = ask the server to take it from the inventory first, then apply it locally
   async function spend(key, act) {
     if (busy) return;
     busy = true;
@@ -401,7 +418,7 @@
   function boosterRows(modeName) {
     return BOOSTERS.map(b => `<div class="bl"><div class="ic">${b.icon}</div><div class="t"><b>${b.name}</b><span>${b.desc}</span>
       ${modeName === 'inv' ? `<span>Owned: <b style="display:inline;color:#fff">${me.boosters[b.key] || 0}</b></span>` : ''}</div>
-      <button class="btn" data-buy="${b.key}">${modeName === 'inv' ? 'BUY +1 (' + cfg.prices[b.key] + ')' : cfg.prices[b.key] + ' &#129689;'}</button></div>`).join('');
+      <button class="btn" data-buy="${b.key}">${modeName === 'inv' ? 'BUY +1 (' + cfg.prices[b.key] + ')' : cfg.prices[b.key] + ' 🪙'}</button></div>`).join('');
   }
   async function buy(key, rerender) {
     try { const d = await api('/api/shop/buy', { item: key }); applyServer(d); toast('Bought ' + BOOSTERS.find(b => b.key === key).name + '!'); rerender(); }
@@ -526,7 +543,6 @@
   document.querySelectorAll('img[data-sprite]').forEach(i => { i.src = Sprites.url(i.dataset.sprite); });
   window.addEventListener('resize', sizeBoard);
 
-  // sound: unlock audio on the first touch, click sound on every button, mute toggle
   const muteBtn = $('#btnMute');
   const paintMute = () => { const m = Sound.isMuted(); muteBtn.innerHTML = m ? '&#128263;' : '&#128266;'; muteBtn.classList.toggle('off', m); muteBtn.setAttribute('aria-pressed', m ? 'true' : 'false'); };
   paintMute();
@@ -545,10 +561,4 @@
       const d = await api('/api/state' + (refParam ? '?ref=' + encodeURIComponent(refParam) : ''));
       cfg = d.config; isAdmin = d.isAdmin; applyServer(d);
       showDemo();
-      if (me.daily.available) { openWallet(false); }
-    } catch (e) {
-      $('#fatal').hidden = false; $('#fatal').innerHTML = '<div>' + esc(e.message) + '</div>';
-    }
-  }
-  boot();
-})();
+      if (me.daily
