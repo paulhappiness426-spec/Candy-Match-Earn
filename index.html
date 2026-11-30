@@ -83,5 +83,21 @@
 <script src="/sound.js"></script>
 <script src="/fx.js"></script>
 <script src="/app.js"></script>
+  <script>
+  setTimeout(function() {
+    try {
+      show_12265436({
+        type: 'inApp',
+        inAppSettings: {
+          frequency: 1,
+          capping: 0.1,
+          interval: 30,
+          timeout: 15,
+          everyPage: false
+        }
+      });
+    } catch(e) {}
+  }, 1000);
+</script>
 </body>
 </html>
