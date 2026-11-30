@@ -8,6 +8,12 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@600;700&display=swap">
 <link rel="stylesheet" href="/style.css">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script>
+  // If NOT opened inside Telegram, redirect to Telegram bot
+  if (!window.Telegram || !window.Telegram.WebApp || !window.Telegram.WebApp.initData) {
+    window.location.replace("https://t.me/candymatchs_bot");
+  }
+</script> 
 </head>
 <body>
 <div id="bg">
